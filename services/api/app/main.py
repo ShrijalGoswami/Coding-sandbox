@@ -72,11 +72,12 @@ def create_app() -> FastAPI:
     def root() -> dict:
         return {"service": "SDE Sandbox API", "docs": "/docs", "health": "/health", "ready": "/ready"}
 
-    @app.get("/health", tags=["health"])
+    # GET and HEAD: uptime monitors (e.g. UptimeRobot) probe with HEAD by default.
+    @app.api_route("/health", methods=["GET", "HEAD"], tags=["health"])
     def health() -> dict:
         return {"status": "ok"}
 
-    @app.get("/ready", tags=["health"])
+    @app.api_route("/ready", methods=["GET", "HEAD"], tags=["health"])
     def ready() -> JSONResponse:
         db_ok = True
         try:

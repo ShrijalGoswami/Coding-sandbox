@@ -112,7 +112,7 @@ cd apps/web && npm ci && npm run dev                                            
 | Suite | Command | Result |
 |---|---|---|
 | Runner hostile-code suite (hardened container) | `docker compose --profile test run --rm runner-tests` | 32 passed |
-| API unit/integration (fake runner, SQLite) + migrations | `.venv/Scripts/python -m pytest services/api/tests` | 27 passed |
+| API unit/integration (fake runner, SQLite) + migrations | `.venv/Scripts/python -m pytest services/api/tests` | 28 passed |
 | Task packages (starter fails, solution passes) | `.venv/Scripts/python scripts/validate_tasks.py` | 21/21 checks |
 | End-to-end against a running stack | `.venv/Scripts/python scripts/e2e_smoke.py --api http://localhost:8000 --admin-token …` | all passed locally and against production (Render) |
 | Web unit tests, lint, types, build | `cd apps/web && npm test && npm run lint && npm run typecheck && npm run build` | passing |

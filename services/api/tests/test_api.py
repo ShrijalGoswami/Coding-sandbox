@@ -28,6 +28,11 @@ def test_health(client):
     assert client.get("/ready").json()["database"] is True
 
 
+def test_health_endpoints_answer_head_for_uptime_monitors(client):
+    assert client.head("/health").status_code == 200
+    assert client.head("/ready").status_code == 200
+
+
 def test_root_points_to_docs_instead_of_404(client):
     assert client.get("/").json()["docs"] == "/docs"
     assert client.head("/").status_code == 200
