@@ -123,8 +123,8 @@ cd apps/web && npm ci && npm run dev                                            
 **Render** (Blueprint in [`render.yaml`](render.yaml)) creates `sde-sandbox-runner` and `sde-sandbox-api` (Docker,
 free) and `sde-sandbox-db` (Postgres, free). The shared secret is generated once and copied to the API. After the
 first deploy, set two values on the API service: `RUNNER_URL` (the runner's public URL) and `CORS_ORIGINS` (the
-Vercel URL). Migrations run automatically on API start (`alembic upgrade head`). Both services auto-deploy
-on push to `main`; `buildFilter` skips rebuilds for changes outside each image's inputs.
+Vercel URL). Migrations run automatically on API start (`alembic upgrade head`). Vercel deploys every push to
+`main`; the Render services are deployed manually (Manual Deploy → Deploy latest commit).
 
 **Vercel** imports the repo with root directory `apps/web` and sets
 `NEXT_PUBLIC_API_BASE_URL=https://<api>.onrender.com`.

@@ -24,7 +24,7 @@ Locally (`docker compose`) the runner has no published port and sits on an inter
 ### As deployed (6 Dec 2026)
 
 - **Vercel** project `coding-sandbox` is connected to the GitHub repo: every push to `main` deploys production. Project settings must be **Root Directory `apps/web`** and **Framework `Next.js`**. With the defaults (repo root, no framework) a push produced an empty deployment that 404'd every route; fixed by setting both, and rolled back with `vercel promote <last good deployment>`.
-- **Render** is connected to the GitHub repo: services auto-deploy on commit to `main` and the Blueprint auto-syncs `render.yaml`. `buildFilter` limits rebuilds to each image's inputs (`services/runner/**` or `services/api/**`, plus `tasks/**`), so docs-only pushes do not redeploy. When one push changes both services they deploy at the same time, so wire-format changes must stay backward compatible for a few minutes (ADR-012 kept plain JSON working for this reason). **Manual Deploy → Deploy latest commit** still works: runner first, then API.
+- **Render** is not connected to GitHub: the services were created from the public repo URL and the account has no Git deployment credential, so pushes do not deploy. After a backend change use **Manual Deploy → Deploy latest commit**: the runner first if it changed, then the API. `render.yaml` declares `buildFilter` paths so that, if the repo is connected later, each service rebuilds only when its image inputs change (`services/runner/**` or `services/api/**`, plus `tasks/**`). Connected services deploy at the same time, so wire-format changes must stay backward compatible for a few minutes (ADR-012 kept plain JSON working for this reason).
 
 ### Production log (6 Dec 2026)
 

@@ -14,7 +14,7 @@ services:
     dockerContext: .
     dockerfilePath: ./services/runner/Dockerfile
     healthCheckPath: /health
-    # Rebuild only when the image's inputs change (docs-only pushes do not redeploy).
+    # Only used if the repo is connected for auto-deploy: rebuild when the image's inputs change.
     buildFilter:
       paths:
         - services/runner/**
