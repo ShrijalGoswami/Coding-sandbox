@@ -11,13 +11,14 @@ Layout per job (all under the runner's own filesystem, never a host mount):
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
 import re
 import shutil
 import signal
-import stat
+import subprocess
 import sys
 import time
 import uuid
@@ -30,6 +31,7 @@ from .manifests import TaskCommands, resolve_argv
 log = logging.getLogger("runner.sandbox")
 
 JAIL_PATH = str(Path(__file__).with_name("jail.py"))
+REAPER_PATH = str(Path(__file__).with_name("reaper.py"))
 PYTHON = "/usr/local/bin/python"
 PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$")
 RESERVED_TOP_LEVEL = {".tmp"}
@@ -110,22 +112,44 @@ def _uids_alive(uid: int) -> list[int]:
     return pids
 
 
-def kill_uid(uid: int, rounds: int = 50) -> int:
-    """SIGKILL every process owned by `uid`, repeating until none are left. Returns how many were killed."""
-    killed = 0
-    for _ in range(rounds):
-        pids = _uids_alive(uid)
-        if not pids:
-            return killed
-        for pid in pids:
-            try:
-                os.kill(pid, signal.SIGKILL)
-                killed += 1
-            except ProcessLookupError:
-                pass
-        time.sleep(0.02)
-    log.error("processes of uid %s survived %s kill rounds", uid, rounds)
-    return killed
+def reap(uid: int, *, job_dir: Path | None = None, report_path: Path | None = None,
+         report_limit: int = 1_048_576) -> str | None:
+    """Run reaper.py as the slot user: kill all its processes, delete what it left in shared temp dirs,
+    optionally read the JUnit report and empty the job directory. Returns the report text, if requested.
+
+    Doing this as the slot user (not root) means the supervisor needs no CAP_KILL, CAP_DAC_OVERRIDE or
+    CAP_FOWNER, which PaaS hosts such as Render do not grant."""
+    cfg = {
+        "uid": uid,
+        "gid": uid,
+        "job_dir": str(job_dir) if job_dir else None,
+        "report_path": str(report_path) if report_path else None,
+        "report_limit": report_limit,
+    }
+    try:
+        res = subprocess.run(
+            [sys.executable, "-B", "-s", REAPER_PATH, json.dumps(cfg)],
+            capture_output=True,
+            timeout=30,
+            close_fds=True,
+            env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"},
+        )
+    except subprocess.TimeoutExpired:
+        log.error("reaper timed out for uid %s", uid)
+        return None
+    if res.returncode != 0:
+        log.error("reaper failed for uid %s: %s", uid, res.stderr.decode(errors="replace")[-500:])
+        return None
+    try:
+        return json.loads(res.stdout or b"{}").get("report")
+    except ValueError:
+        return None
+
+
+def kill_uid(uid: int) -> None:
+    """Kill every process owned by `uid` (no-op when none are running)."""
+    if _uids_alive(uid):
+        reap(uid)
 
 
 def _read_capped(path: Path, limit: int) -> tuple[str, bool]:
@@ -133,21 +157,6 @@ def _read_capped(path: Path, limit: int) -> tuple[str, bool]:
         data = fh.read(limit + 1)
     truncated = len(data) > limit
     return data[:limit].decode("utf-8", errors="replace"), truncated
-
-
-def _read_report(path: Path, limit: int) -> str | None:
-    try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-    except OSError:
-        return None
-    try:
-        st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_size == 0 or st.st_size > limit:
-            return None
-        with os.fdopen(fd, "rb", closefd=False) as fh:
-            return fh.read(limit).decode("utf-8", errors="replace")
-    finally:
-        os.close(fd)
 
 
 class Sandbox:
@@ -166,12 +175,12 @@ class Sandbox:
             d.mkdir(parents=True, exist_ok=True)
             os.chown(d, 0, 0)
             os.chmod(d, 0o711)
-        # Remove leftovers from a previous crash.
+        # Remove leftovers from a previous crash (as each slot user, then the now-empty dirs as root).
+        for i in range(self.settings.max_concurrent_jobs):
+            reap(self.settings.slot_uid_base + i)
         for d in (self.settings.jobs_dir, self.settings.out_dir):
             for child in d.iterdir():
                 shutil.rmtree(child, ignore_errors=True)
-        for i in range(self.settings.max_concurrent_jobs):
-            kill_uid(self.settings.slot_uid_base + i)
 
     async def self_test(self) -> dict[str, bool]:
         """Prove the sandbox primitives work on this host before accepting jobs."""
@@ -288,11 +297,11 @@ class Sandbox:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(f.content, encoding="utf-8")
             (job_dir / ".tmp").mkdir(exist_ok=True)
-            for root, _dirs, filenames in os.walk(job_dir):
-                os.chown(root, uid, gid)
-                os.chmod(root, 0o700)
+            for root, _dirs, filenames in os.walk(job_dir, topdown=False):
                 for name in filenames:
                     os.chown(os.path.join(root, name), uid, gid)
+                os.chmod(root, 0o700)
+                os.chown(root, uid, gid)
             # Result files the candidate cannot redirect
             out_dir.mkdir(mode=0o711)
             stdout_path, stderr_path = out_dir / "stdout", out_dir / "stderr"
@@ -331,10 +340,14 @@ class Sandbox:
                     "max_open_files": s.max_open_files,
                 },
             }
-            return self._spawn_and_wait(jail_cfg, timeout, uid, stdout_path, stderr_path, report_path, collect_report)
+            result = self._spawn_and_wait(jail_cfg, timeout, uid, stdout_path, stderr_path)
+            result.junit_xml = reap(uid, job_dir=job_dir, report_path=report_path if collect_report else None,
+                                    report_limit=s.max_report_bytes)
+            return result
         finally:
-            kill_uid(uid)
-            shutil.rmtree(job_dir, ignore_errors=True)
+            reap(uid, job_dir=job_dir if job_dir.exists() else None)
+            with contextlib.suppress(OSError):
+                job_dir.rmdir()
             shutil.rmtree(out_dir, ignore_errors=True)
 
     def _spawn_and_wait(
@@ -344,11 +357,7 @@ class Sandbox:
         uid: int,
         stdout_path: Path,
         stderr_path: Path,
-        report_path: Path,
-        collect_report: bool,
     ) -> JobResult:
-        import subprocess  # local import keeps module import cheap for tests
-
         s = self.settings
         limits_hit: list[str] = []
         timed_out = False
@@ -370,14 +379,11 @@ class Sandbox:
             except subprocess.TimeoutExpired:
                 timed_out = True
                 limits_hit.append("timeout")
-                kill_uid(uid)
-                try:
+                reap(uid)  # the job runs as the slot user, so it is killed as that user
+                with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
                 proc.wait()
         duration_ms = int((time.monotonic() - started) * 1000)
-        kill_uid(uid)  # orphans and daemons the job left behind
 
         rc = proc.returncode
         if rc == -signal.SIGXCPU:
@@ -396,8 +402,6 @@ class Sandbox:
         if "File too large" in stderr:  # Python ignores SIGXFSZ, so writes fail with EFBIG instead
             limits_hit.append("file_size")
 
-        junit = _read_report(report_path, s.max_report_bytes) if collect_report else None
-
         if timed_out:
             status = "timed_out"
         elif rc in (125, 127) and stderr.startswith("[sandbox]"):
@@ -413,5 +417,5 @@ class Sandbox:
             stderr_truncated=err_trunc,
             duration_ms=duration_ms,
             limits_hit=sorted(set(limits_hit)),
-            junit_xml=junit,
+            junit_xml=None,
         )

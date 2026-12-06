@@ -56,17 +56,19 @@ standard Linux primitives that work on any Docker host:
 | seccomp-BPF | Installed by `runner/jail.py` before `exec`, with `no_new_privs`. Allows only `AF_UNIX` sockets (no network), and blocks namespaces (`unshare`, `setns`, `clone` NS flags), `ptrace`, `mount`, `bpf`, `io_uring`, keyrings and kernel modules. |
 | rlimits | CPU time, address space (768 MB), file size (16 MB), 64 processes, 256 open files, no core dumps. |
 | Wall clock | 10 s run / 20 s test locally (configurable; 30/60 s on Render's 0.1 CPU). On timeout **every process owned by the slot UID** is killed, which also catches double-forked daemons. `tini` reaps zombies. |
+| Cleanup as the slot user | `runner/reaper.py` drops to the slot UID to `kill(-1)`, read the report, wipe the job dir and delete anything the UID left in `/tmp`/`/dev/shm`. So the supervisor needs only `SETUID`, `SETGID`, `CHOWN` (no `KILL`/`DAC_OVERRIDE`/`FOWNER`), which is exactly what Render grants. |
 | Filesystem | Fresh `0700` job directory per run, deleted afterwards. Scrubbed environment. Output files live in a root-owned directory, so the candidate can't redirect result collection with symlinks. stdout/stderr capped at 64 KB. |
-| Container (Compose) | Read-only root FS, size-capped `tmpfs`, `cap_drop: ALL` plus 6 needed caps, `no-new-privileges`, PID/memory/CPU limits, **internal network with no internet**, no published port. |
+| Container (Compose) | Read-only root FS, size-capped `tmpfs`, `cap_drop: ALL` plus `SETUID`/`SETGID`/`CHOWN`, `no-new-privileges`, PID/memory/CPU limits, **internal network with no internet**, no published port. |
 | Grading integrity | Submissions overlay the original `tests/` and `pytest.ini`, strip candidate `conftest.py`/`pyproject.toml`/…, and add hidden tests. Hidden results are only visible to evaluators. |
 
-**Verified, not just configured.** `services/runner/tests/test_sandbox_security.py` (30 tests, run under the
-Compose hardening) submits hostile programs and checks each is contained:
+**Verified, not just configured.** `services/runner/tests/test_sandbox_security.py` (32 tests, run under the
+Compose hardening with Render's capability set) submits hostile programs and checks each is contained:
 - infinite loops and sleeps;
 - fork bombs and orphaned background processes;
 - memory bombs, 64 MB file writes and output floods;
 - TCP/UDP sockets, reads of `/proc/*/environ`, `unshare`/`ptrace`/`mount`;
 - reading another concurrent job's files;
+- files left in `/tmp` for the next job on the same slot, directories chmod-ed to 000 to resist cleanup;
 - path traversal.
 
 The runner also self-tests these controls at startup and reports them on `/health`; it refuses jobs if they don't hold.
@@ -109,7 +111,7 @@ cd apps/web && npm ci && npm run dev                                            
 
 | Suite | Command | Result |
 |---|---|---|
-| Runner hostile-code suite (hardened container) | `docker compose --profile test run --rm runner-tests` | 30 passed |
+| Runner hostile-code suite (hardened container) | `docker compose --profile test run --rm runner-tests` | 32 passed |
 | API unit/integration (fake runner, SQLite) | `.venv/Scripts/python -m pytest services/api/tests` | 22 passed |
 | Task packages (starter fails, solution passes) | `.venv/Scripts/python scripts/validate_tasks.py` | 21/21 checks |
 | End-to-end against a running stack | `.venv/Scripts/python scripts/e2e_smoke.py --api http://localhost:8000 --admin-token …` | all passed |

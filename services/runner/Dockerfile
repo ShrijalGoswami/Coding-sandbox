@@ -10,8 +10,8 @@ RUN set -eux; mkdir -p /out; \
       if [ -f "$d/task.json" ]; then mkdir -p "/out/$id" && cp "$d/task.json" "/out/$id/"; fi; \
     done
 
-# --- Stage 2: runtime
-FROM python:3.11-slim AS runtime
+# --- Stage 2: shared base (deps, users, code)
+FROM python:3.11-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -44,13 +44,16 @@ RUN mkdir -p /sandbox && chmod 0711 /sandbox && python -m compileall -q /app/run
 ENV RUNNER_TASKS_DIR=/app/tasks \
     RUNNER_SANDBOX_ROOT=/sandbox \
     PORT=8080
-EXPOSE 8080
 
-# The supervisor runs as root *inside the container* only so it can drop each job to its slot UID
-# (setuid/setgid/chown/kill). Candidate code never runs as root: see runner/jail.py.
-CMD ["sh", "-c", "exec uvicorn runner.main:app --host 0.0.0.0 --port ${PORT} --no-access-log"]
-
-# --- Stage 3: hostile-code test suite (docker compose run --rm runner-tests)
-FROM runtime AS test
+# --- Stage 3: hostile-code test suite (docker compose --profile test run --rm runner-tests)
+FROM base AS test
 COPY services/runner/tests /app/tests
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "/app/tests"]
+
+# --- Stage 4: runtime. Must stay the LAST stage: hosts like Render build the final stage by default.
+FROM base AS runtime
+EXPOSE 8080
+# The supervisor runs as root *inside the container* only so it can drop each job to its slot UID
+# (setuid/setgid/chown). Candidate code never runs as root (runner/jail.py), and cleanup runs as the
+# slot user (runner/reaper.py), so no CAP_KILL / CAP_DAC_OVERRIDE / CAP_FOWNER is needed.
+CMD ["sh", "-c", "exec uvicorn runner.main:app --host 0.0.0.0 --port ${PORT} --no-access-log"]

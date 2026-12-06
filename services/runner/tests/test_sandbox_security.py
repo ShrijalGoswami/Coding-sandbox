@@ -276,6 +276,34 @@ def test_concurrent_jobs_are_isolated_from_each_other() -> None:
     assert attacker_result.stdout.strip() == "found []"
 
 
+def test_files_left_in_shared_dirs_do_not_leak_to_the_next_job() -> None:
+    sb = new_sandbox(max_concurrent_jobs=1)  # same slot UID for both jobs
+    first = asyncio.run(sb.execute("probe", "run", None, [JobFile("main.py", textwrap.dedent("""
+        for d in ("/tmp", "/dev/shm"):
+            with open(f"{d}/leak.txt", "w") as fh:
+                fh.write("candidate-A")
+        print("written")
+    """))]))
+    assert "written" in first.stdout
+    second = asyncio.run(sb.execute("probe", "run", None, [JobFile("main.py", textwrap.dedent("""
+        import os
+        print("found", [d for d in ("/tmp", "/dev/shm") if os.path.exists(f"{d}/leak.txt")])
+    """))]))
+    assert second.stdout.strip() == "found []"
+
+
+def test_undeletable_directories_are_still_cleaned_up(sandbox: Sandbox) -> None:
+    run_code(sandbox, """
+        import os
+        os.makedirs("locked/inner")
+        open("locked/inner/f.txt", "w").write("x")
+        os.chmod("locked/inner", 0)
+        os.chmod("locked", 0)
+        print("locked")
+    """)
+    assert list(Path("/sandbox/jobs").iterdir()) == []
+
+
 def test_workspace_is_removed_after_each_job(sandbox: Sandbox) -> None:
     run_code(sandbox, "open('leftover.txt', 'w').write('x')")
     assert list(Path("/sandbox/jobs").iterdir()) == []

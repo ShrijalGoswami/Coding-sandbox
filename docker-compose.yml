@@ -8,8 +8,9 @@ x-runner-hardening: &runner-hardening
     - /sandbox:size=256m,mode=0711
     - /tmp:size=64m
   cap_drop: [ALL]
-  # Only what the supervisor needs to drop jobs to per-slot UIDs and clean up after them.
-  cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
+  # Only what the supervisor needs to drop jobs to per-slot UIDs (cleanup runs as the slot user).
+  # This matches what Render grants (no KILL, DAC_OVERRIDE or FOWNER), so local tests reflect production.
+  cap_add: [SETUID, SETGID, CHOWN]
   security_opt:
     - no-new-privileges:true
   pids_limit: 256

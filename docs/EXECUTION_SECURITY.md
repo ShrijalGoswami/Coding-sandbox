@@ -120,11 +120,11 @@ If the hosting provider cannot meet these controls, deploy the UI/API demo with 
 | Command allowlist | Runner resolves argv from its own `task.json` copy; client sends mode + optional test file | `test_unknown_task_and_mode_are_rejected`, `test_test_target_must_match_glob` |
 | Non-root, per-slot UID | `jail.py` drops to UID 20000+slot before exec | `test_runs_as_unprivileged_slot_user` |
 | no_new_privs + seccomp | BPF filter: only `AF_UNIX` sockets; blocks unshare/setns/clone-NS, ptrace, mount, bpf, io_uring, keyrings, modules | `test_network_is_blocked`, `test_namespaces_and_ptrace_are_blocked` |
-| Time limits | Wall clock + RLIMIT_CPU; kill sweep of every process of the slot UID; `tini` reaps zombies | `test_infinite_loop_*`, `test_sleeping_*`, `test_orphaned_background_processes_are_killed` |
+| Time limits | Wall clock + RLIMIT_CPU; `reaper.py` runs as the slot UID and `kill(-1)`s every process of it (no CAP_KILL needed); `tini` reaps zombies | `test_infinite_loop_*`, `test_sleeping_*`, `test_orphaned_background_processes_are_killed` |
 | Memory / processes / files | RLIMIT_AS, RLIMIT_NPROC, RLIMIT_FSIZE, RLIMIT_NOFILE, RLIMIT_CORE=0 | `test_memory_bomb_is_stopped`, `test_fork_bomb_is_contained`, `test_large_file_write_is_stopped` |
 | Output caps | stdout/stderr to root-owned files, read back capped at 64 KB | `test_output_flood_is_truncated` |
 | Secrets | Scrubbed env; supervisor environ unreadable across UIDs | `test_environment_is_scrubbed`, `test_cannot_read_supervisor_secrets_via_proc` |
-| Cross-job isolation | 0700 job dirs per slot UID, 0711 parents | `test_concurrent_jobs_are_isolated_from_each_other`, `test_cannot_list_other_jobs_or_results` |
+| Cross-job isolation | 0700 job dirs per slot UID, 0711 parents; the reaper deletes the slot UID's files in /tmp, /var/tmp, /dev/shm, /run/lock after every job | `test_concurrent_jobs_are_isolated_from_each_other`, `test_cannot_list_other_jobs_or_results`, `test_files_left_in_shared_dirs_do_not_leak_to_the_next_job`, `test_undeletable_directories_are_still_cleaned_up` |
 | Path validation | Same rules in API (`services/paths.py`) and runner | `test_path_traversal_is_rejected` + API tests |
 | Container hardening (Compose) | read-only FS, tmpfs, cap_drop ALL + 6, no-new-privileges, pids/mem/cpu limits, internal network | the whole suite runs under this profile (`runner-tests`) |
 | Grading integrity | Canonical tests/config overlay, candidate pytest config stripped, hidden tests added | API `test_grading_files_drop_candidate_config_and_fake_hidden_tests` |
