@@ -3,15 +3,9 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, CircleCheck, CircleMinus, CircleX, FlaskConical, LoaderCircle, Play } from "lucide-react";
 import { stripAnsi } from "@/lib/ansi";
+import { fileFromClassname } from "@/lib/test-results";
 import type { TestCase } from "@/lib/types";
 import { useWorkspace } from "@/store/workspace";
-
-function fileFromClassname(classname: string): string {
-  // pytest classname: "tests.test_pricing" or "tests.test_pricing.TestClass"
-  const parts = classname.split(".");
-  const idx = parts.findIndex((p) => p.startsWith("test_"));
-  return idx >= 0 ? parts.slice(0, idx + 1).join("/") + ".py" : classname || "tests";
-}
 
 export function TestsView() {
   const run = useWorkspace((s) => s.lastTestRun);

@@ -1,5 +1,6 @@
 import type {
-  ReadyStatus, RunMode, RunResult, SessionInfo, SubmissionResult, TaskDetail, TaskSummary, WorkspaceData,
+  EvaluatorSubmission, ReadyStatus, RunMode, RunResult, SessionInfo, SubmissionResult, TaskDetail, TaskSummary,
+  WorkspaceData,
 } from "./types";
 import { encodeBase64Utf8 } from "./encoding";
 import { getSessionId } from "./session";
@@ -22,10 +23,11 @@ interface RequestOptions {
   body?: unknown;
   timeoutMs?: number;
   auth?: boolean;
+  headers?: Record<string, string>;
 }
 
-async function request<T>(path: string, { method = "GET", body, timeoutMs = 30_000, auth = true }: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = {};
+async function request<T>(path: string, { method = "GET", body, timeoutMs = 30_000, auth = true, headers: extra }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) {
     const sid = getSessionId();
@@ -104,4 +106,14 @@ export const api = {
     request<{ items: RunResult[] }>(`/api/v1/tasks/${encodeURIComponent(taskId)}/runs?limit=${limit}`),
   listSubmissions: (taskId: string) =>
     request<{ items: SubmissionResult[] }>(`/api/v1/tasks/${encodeURIComponent(taskId)}/submissions`),
+};
+
+// Evaluator endpoints. The token travels only in this header: never in the URL, never with a session ID.
+export const adminApi = {
+  listSubmissions: (token: string, limit = 200) =>
+    request<EvaluatorSubmission[]>(`/api/v1/admin/submissions?limit=${limit}`, {
+      auth: false,
+      headers: { "X-Admin-Token": token },
+      timeoutMs: 90_000,
+    }),
 };

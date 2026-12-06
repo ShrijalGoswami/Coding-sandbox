@@ -100,4 +100,5 @@ Browser ── HTTPS, X-Session-Id ──► FastAPI API ── HMAC-signed HTTP
 | Run / test | Synchronous and time-bounded (ADR-009). The run must match the saved revision. The run record is created before dispatch, so a result is still retrievable with `GET /runs/{id}` or the run history after a browser disconnect. |
 | Submit | Immutable snapshot, then graded immediately: canonical `tests/` and `pytest.ini` are restored, candidate pytest config files are removed, hidden tests are added. Candidates see public results only; hidden results are evaluator-only (`X-Admin-Token`). |
 | Terminal | Maps a fixed set of commands (`run`, `pytest [file]`, `ls`, `cat`, `submit`) to API calls; it is not a shell (ADR-011). |
+| Evaluator | Dashboard at `/admin` in the web app, built on `GET /api/v1/admin/submissions`. The token is kept in `sessionStorage` for that tab and sent only as `X-Admin-Token`; candidate files and output are rendered as plain text. |
 | Data | Postgres holds all state; the browser keeps only the session ID, unsaved drafts and UI layout in `localStorage`; the runner keeps nothing between jobs. |

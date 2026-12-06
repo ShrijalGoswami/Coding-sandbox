@@ -20,6 +20,15 @@ an **isolated execution service**, see structured results, and submit an immutab
 - **Never lose work**: autosave (1.2 s debounce) + Ctrl+S, revisioned saves with conflict detection across tabs, a local draft backup that survives refreshes and outages, and run history restored on reload.
 - **Submit**: saves, snapshots the workspace immutably, grades it with the original tests plus hidden tests, and shows a confirmation. Resubmission is allowed; the latest counts.
 
+## What an evaluator gets
+
+The evaluator dashboard at [`/admin`](https://coding-sandbox.vercel.app/admin) asks for the evaluator token (`ADMIN_TOKEN` on the API service) and then shows:
+
+- every candidate and submission, with public and hidden scores, searchable by name or session ID and filterable by task (latest submission per candidate by default, since the latest counts);
+- for each submission, the public and hidden test results case by case with failure details, every submitted file, the grading output, and the candidate's earlier attempts.
+
+The token stays in that browser tab (`sessionStorage`) and is sent only to the API in the `X-Admin-Token` header. Without it, the evaluator endpoints return 403; if `ADMIN_TOKEN` is unset, they return 404.
+
 ## Architecture
 
 ```text
@@ -138,7 +147,7 @@ a month. Step-by-step notes, the keep-alive budget and a log of the production i
 ## Repository layout
 
 ```text
-apps/web/            Next.js app (src/app, src/components/ide, src/store, src/lib)
+apps/web/            Next.js app (src/app, src/components/ide, src/components/admin, src/store, src/lib)
 services/api/        FastAPI app, Alembic migrations, tests
 services/runner/     Runner service (runner/jail.py = per-job launcher), hostile-code tests
 tasks/               Three task packages + requirements available to candidate code
@@ -150,6 +159,7 @@ docker-compose.yml   Local stack with hardened runner      render.yaml   Render 
 ## Known limitations
 
 - Anonymous sessions: the session ID is a bearer secret kept in `localStorage`. Production would use SSO or signed invite links.
+- One shared evaluator token, with no per-reviewer accounts or audit trail. Production would put evaluators behind SSO with roles.
 - Python-only execution (ADR-002). The runner's manifest/argv model makes adding runtimes a manifest change plus an image change.
 - The terminal maps a fixed set of commands rather than providing an interactive shell, and programs get no stdin (ADR-011).
 - Runs are synchronous and time-bounded (ADR-009). Scaling out would add a queue and polling.

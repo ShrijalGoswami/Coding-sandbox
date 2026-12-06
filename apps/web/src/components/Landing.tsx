@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Bug, Clock, CodeXml, LoaderCircle, Server, Wrench } from "lucide-react";
@@ -179,6 +180,12 @@ export function Landing() {
           Code runs in a separate sandbox service with no network access, strict time and memory limits, and a fresh
           workspace for every run. Shortcuts: <Kbd>Ctrl S</Kbd> save · <Kbd>Ctrl Enter</Kbd> run ·{" "}
           <Kbd>Ctrl Shift Enter</Kbd> test · <Kbd>Ctrl P</Kbd> open file.
+          <span className="mt-2 block">
+            Reviewer?{" "}
+            <Link href="/admin" className="text-ide-muted underline-offset-2 hover:text-ide-text hover:underline">
+              Open the evaluator dashboard
+            </Link>
+          </span>
         </footer>
       </div>
     </main>

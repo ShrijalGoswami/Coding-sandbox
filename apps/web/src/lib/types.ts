@@ -112,6 +112,16 @@ export interface SubmissionResult {
   public_tests: TestCounts | null;
 }
 
+/** GET /api/v1/admin/submissions (X-Admin-Token): everything a reviewer needs, hidden results included. */
+export interface EvaluatorSubmission extends SubmissionResult {
+  files: FileEntry[];
+  session_id: string;
+  display_name: string | null;
+  hidden_tests: TestSummary | null;
+  public_test_cases: TestSummary | null;
+  grading_output: string;
+}
+
 export interface ReadyStatus {
   status: "ok" | "degraded";
   database: boolean;
