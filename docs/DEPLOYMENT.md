@@ -21,6 +21,11 @@ Locally (`docker compose`) the runner has no published port and sits on an inter
 6. On `sde-sandbox-api` set `CORS_ORIGINS=https://<project>.vercel.app` (preview URLs matching `CORS_ORIGIN_REGEX` already work).
 7. Smoke test: `python scripts/e2e_smoke.py --api https://<api>.onrender.com --admin-token <ADMIN_TOKEN from Render>`.
 
+### As deployed (6 Dec 2026)
+
+- **Vercel** project `coding-sandbox` is connected to the GitHub repo: every push to `main` deploys production. Project settings must be **Root Directory `apps/web`** and **Framework `Next.js`**. With the defaults (repo root, no framework) a push produced an empty deployment that 404'd every route; fixed by setting both, and rolled back with `vercel promote <last good deployment>`.
+- **Render** Blueprint `coding-sandbox` deploys from the public repo URL (no GitHub app connected), so redeploy with **Manual Deploy → Deploy latest commit** on `sde-sandbox-runner` first, then `sde-sandbox-api`.
+
 ## 1. Deployment topology
 
 Recommended split:
