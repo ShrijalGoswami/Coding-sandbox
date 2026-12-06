@@ -6,8 +6,8 @@ an **isolated execution service**, see structured results, and submit an immutab
 
 | | |
 |---|---|
-| **Live app** | _added after deployment_ |
-| **API docs** | _added after deployment_ (`/docs`) |
+| **Live app** | https://coding-sandbox.vercel.app (free tier: the first request after idle can take ~1 minute while the servers wake up) |
+| **API docs** | https://sde-sandbox-api.onrender.com/docs |
 | **Stack** | Next.js 16 · TypeScript · Tailwind 4 · Monaco · xterm.js · FastAPI · SQLAlchemy · PostgreSQL · Docker |
 | **Deploy** | Vercel (web) + Render free tier (API, runner, Postgres) |
 
@@ -114,7 +114,7 @@ cd apps/web && npm ci && npm run dev                                            
 | Runner hostile-code suite (hardened container) | `docker compose --profile test run --rm runner-tests` | 32 passed |
 | API unit/integration (fake runner, SQLite) | `.venv/Scripts/python -m pytest services/api/tests` | 22 passed |
 | Task packages (starter fails, solution passes) | `.venv/Scripts/python scripts/validate_tasks.py` | 21/21 checks |
-| End-to-end against a running stack | `.venv/Scripts/python scripts/e2e_smoke.py --api http://localhost:8000 --admin-token …` | all passed |
+| End-to-end against a running stack | `.venv/Scripts/python scripts/e2e_smoke.py --api http://localhost:8000 --admin-token …` | all passed locally and against production (Render) |
 | Web unit tests, lint, types, build | `cd apps/web && npm test && npm run lint && npm run typecheck && npm run build` | passing |
 | Python lint | `.venv/Scripts/ruff check services scripts` | clean |
 
