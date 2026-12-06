@@ -1,0 +1,15 @@
+{
+  "id": "demo",
+  "version": 1,
+  "title": "Demo task",
+  "type": "debugging",
+  "language": "python",
+  "difficulty": "intermediate",
+  "estimated_minutes": 10,
+  "summary": "Fix add().",
+  "acceptance_criteria": ["add() returns the sum"],
+  "open_files": ["README_TASK.md", "calc.py", "missing.py"],
+  "run": {"label": "python main.py", "argv": ["python", "main.py"]},
+  "test": {"label": "pytest", "argv": ["python", "-m", "pytest"], "target_glob": "tests/test_*.py"},
+  "protected_paths": ["tests", "pytest.ini"]
+}

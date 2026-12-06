@@ -1,0 +1,12 @@
+target-version = "py311"
+line-length = 120
+extend-exclude = ["tasks", "apps"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "C4", "UP", "SIM", "RUF"]
+# Readability choices: long literal strings in tests, dict(...) kwargs payloads, explicit try/except.
+ignore = ["E501", "C408", "SIM103", "SIM105"]
+
+[lint.flake8-bugbear]
+# FastAPI dependency markers are meant to be used as argument defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query", "fastapi.params.Depends"]

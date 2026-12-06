@@ -1,0 +1,97 @@
+# Local stack: web (3000) -> api (8000) -> db + runner.
+# The runner has no published port and sits on an internal network with no internet access.
+name: sde-sandbox
+
+x-runner-hardening: &runner-hardening
+  read_only: true
+  tmpfs:
+    - /sandbox:size=256m,mode=0711
+    - /tmp:size=64m
+  cap_drop: [ALL]
+  # Only what the supervisor needs to drop jobs to per-slot UIDs and clean up after them.
+  cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 256
+  mem_limit: 1g
+  cpus: 2
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sandbox}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sandbox}
+      POSTGRES_DB: ${POSTGRES_DB:-sandbox}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  runner:
+    <<: *runner-hardening
+    build:
+      context: .
+      dockerfile: services/runner/Dockerfile
+      target: runtime
+    environment:
+      RUNNER_SHARED_SECRET: ${RUNNER_SHARED_SECRET:?set RUNNER_SHARED_SECRET in .env}
+      RUNNER_MAX_CONCURRENT_JOBS: "2"
+    networks: [sandbox]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sandbox}:${POSTGRES_PASSWORD:-sandbox}@db:5432/${POSTGRES_DB:-sandbox}
+      RUNNER_URL: http://runner:8080
+      RUNNER_SHARED_SECRET: ${RUNNER_SHARED_SECRET:?set RUNNER_SHARED_SECRET in .env}
+      CORS_ORIGINS: http://localhost:3000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      runner: {condition: service_healthy}
+    networks: [frontend, backend, sandbox]
+
+  web:
+    build:
+      context: apps/web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    ports: ["3000:3000"]
+    depends_on: [api]
+    networks: [frontend]
+
+  # Hostile-code suite under the same hardening as the real runner:
+  #   docker compose --profile test run --rm runner-tests
+  runner-tests:
+    <<: *runner-hardening
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: services/runner/Dockerfile
+      target: test
+    networks: [sandbox]
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+  sandbox:
+    internal: true
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,27 @@
+{
+  "id": "feature-task-manager",
+  "version": 1,
+  "title": "Add Filtering to the Task Manager",
+  "type": "feature",
+  "language": "python",
+  "difficulty": "intermediate",
+  "estimated_minutes": 30,
+  "summary": "Implement TaskService.list_tasks(status, query) so callers can filter the task board by status and free-text search without side effects.",
+  "acceptance_criteria": [
+    "list_tasks(status=None, query=None) keeps its signature and returns a list of Task objects",
+    "Status filtering is case-insensitive and an unknown status raises ValueError",
+    "The query matches title or description, ignoring case",
+    "When both filters are given, both must match",
+    "Returns a new list (empty when nothing matches) and never mutates stored tasks",
+    "All public tests pass"
+  ],
+  "open_files": [
+    "README_TASK.md",
+    "task_manager/service.py",
+    "task_manager/models.py",
+    "tests/test_list_tasks.py"
+  ],
+  "run": { "label": "python main.py", "argv": ["python", "main.py"] },
+  "test": { "label": "pytest", "argv": ["python", "-m", "pytest"], "target_glob": "tests/test_*.py" },
+  "protected_paths": ["tests", "pytest.ini"]
+}

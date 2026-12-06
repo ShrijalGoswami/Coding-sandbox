@@ -1,0 +1,5 @@
+# Local dev venv: everything needed to run API, runner and task tests on this machine
+-r services/api/requirements.txt
+-r services/runner/requirements.txt
+-r tasks/requirements.txt
+ruff

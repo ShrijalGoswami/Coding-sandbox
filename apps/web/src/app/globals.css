@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+/* IDE palette: quiet, low-contrast chrome so the editor stays the focus. */
+@theme {
+  --color-ide-base: #0e1014;       /* activity bar, title bar */
+  --color-ide-side: #14171c;       /* sidebar, panels */
+  --color-ide-editor: #181b21;     /* editor surface */
+  --color-ide-raised: #1e222a;     /* hover, inputs */
+  --color-ide-active: #262b35;     /* selected rows */
+  --color-ide-line: #242830;       /* borders */
+  --color-ide-text: #d5d9e0;
+  --color-ide-muted: #8b929d;
+  --color-ide-dim: #5f6672;
+  --color-ide-accent: #4c8dff;
+  --color-ide-accent-soft: #1b2a45;
+  --color-ide-ok: #3fb950;
+  --color-ide-bad: #f2545b;
+  --color-ide-warn: #d6a243;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--color-ide-base);
+  color: var(--color-ide-text);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-ide-accent);
+  outline-offset: -1px;
+}
+
+::selection {
+  background: #2c4a7c;
+}
+
+/* Thin, unobtrusive scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2e333d transparent;
+}
+
+/* Resizable panel separators */
+[data-separator] {
+  background: var(--color-ide-line);
+  transition: background-color 120ms ease;
+}
+[data-separator][aria-orientation="vertical"] {
+  width: 1px;
+}
+[data-separator][aria-orientation="horizontal"] {
+  height: 1px;
+}
+[data-separator]:hover,
+[data-separator][data-separator-state="drag"],
+[data-separator]:focus-visible {
+  background: var(--color-ide-accent);
+}
+
+/* Markdown (task instructions) */
+.prose-ide { line-height: 1.6; color: var(--color-ide-text); }
+.prose-ide h1 { font-size: 1.15rem; font-weight: 600; margin: 0 0 0.6rem; }
+.prose-ide h2 { font-size: 0.95rem; font-weight: 600; margin: 1.1rem 0 0.4rem; }
+.prose-ide h3 { font-size: 0.875rem; font-weight: 600; margin: 0.9rem 0 0.3rem; }
+.prose-ide p { margin: 0.45rem 0; }
+.prose-ide ul, .prose-ide ol { margin: 0.4rem 0; padding-left: 1.2rem; }
+.prose-ide ul { list-style: disc; }
+.prose-ide ol { list-style: decimal; }
+.prose-ide li { margin: 0.2rem 0; }
+.prose-ide code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-ide-raised); padding: 0.1rem 0.3rem; border-radius: 3px; }
+.prose-ide pre { background: var(--color-ide-base); border: 1px solid var(--color-ide-line); padding: 0.6rem 0.75rem; border-radius: 6px; overflow-x: auto; margin: 0.6rem 0; }
+.prose-ide pre code { background: none; padding: 0; }
+.prose-ide a { color: var(--color-ide-accent); text-decoration: underline; }
+.prose-ide table { border-collapse: collapse; margin: 0.6rem 0; font-size: 0.9em; }
+.prose-ide th, .prose-ide td { border: 1px solid var(--color-ide-line); padding: 0.25rem 0.5rem; text-align: left; }
+.prose-ide strong { color: #e8ebf0; }
+
+/* xterm container padding */
+.terminal-host .xterm { padding: 6px 0 0 10px; height: 100%; }
+.terminal-host .xterm-viewport { background: transparent !important; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.animate-fade-in { animation: fade-in 140ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

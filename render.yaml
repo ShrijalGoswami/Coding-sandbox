@@ -1,0 +1,70 @@
+# Render Blueprint: API + runner as two separate Docker web services, plus Postgres. Free plan (ADR-007).
+# The web app is deployed separately on Vercel (apps/web).
+#
+# After the first deploy, set on sde-sandbox-api:
+#   RUNNER_URL   = the runner's public URL, e.g. https://sde-sandbox-runner.onrender.com
+#   CORS_ORIGINS = the Vercel URL, e.g. https://sde-sandbox.vercel.app
+
+services:
+  - type: web
+    name: sde-sandbox-runner
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: .
+    dockerfilePath: ./services/runner/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: RUNNER_SHARED_SECRET
+        generateValue: true
+      # Free instances have 0.1 CPU and 512 MB: one job at a time, generous wall-clock limits.
+      - key: RUNNER_MAX_CONCURRENT_JOBS
+        value: "1"
+      - key: RUNNER_QUEUE_WAIT_SECONDS
+        value: "45"
+      - key: RUNNER_TIMEOUT_RUN_SECONDS
+        value: "30"
+      - key: RUNNER_TIMEOUT_TEST_SECONDS
+        value: "60"
+      - key: RUNNER_TIMEOUT_GRADE_SECONDS
+        value: "90"
+      - key: RUNNER_MEMORY_MB
+        value: "768"
+
+  - type: web
+    name: sde-sandbox-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: .
+    dockerfilePath: ./services/api/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sde-sandbox-db
+          property: connectionString
+      - key: RUNNER_SHARED_SECRET
+        fromService:
+          type: web
+          name: sde-sandbox-runner
+          envVarKey: RUNNER_SHARED_SECRET
+      - key: RUNNER_URL
+        sync: false
+      - key: RUNNER_HTTP_TIMEOUT_SECONDS
+        value: "170"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CORS_ORIGIN_REGEX
+        value: ^https://sde-sandbox[a-z0-9-]*\.vercel\.app$
+      - key: ADMIN_TOKEN
+        generateValue: true
+
+databases:
+  - name: sde-sandbox-db
+    plan: free
+    region: singapore
+    databaseName: sandbox
+    user: sandbox

@@ -1,0 +1,9 @@
+# FastAPI application (tasks, workspaces, runs, submissions)
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic-settings==2.16.4
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.9
+alembic==1.20.1
+httpx==0.29.0
+defusedxml==0.7.1

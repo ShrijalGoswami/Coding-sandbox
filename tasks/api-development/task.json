@@ -1,0 +1,28 @@
+{
+  "id": "api-development",
+  "version": 1,
+  "title": "Complete the Notes REST API",
+  "type": "api",
+  "language": "python",
+  "difficulty": "intermediate",
+  "estimated_minutes": 45,
+  "summary": "Finish a FastAPI notes service: implement get, create, update and delete endpoints with validation and consistent errors, using the provided SQLite repository.",
+  "acceptance_criteria": [
+    "GET /notes/{id}, POST /notes, PATCH /notes/{id} and DELETE /notes/{id} return the documented status codes and response shapes",
+    "Titles are trimmed and must be 1-200 characters; bodies are at most 10,000 characters; invalid payloads get 422",
+    "PATCH changes only the supplied fields",
+    "Missing notes return 404 with the note_not_found error envelope, including a repeated DELETE",
+    "All persistence goes through NoteRepository",
+    "All public tests pass"
+  ],
+  "open_files": [
+    "README_TASK.md",
+    "app/main.py",
+    "app/schemas.py",
+    "app/repository.py",
+    "tests/test_notes_api.py"
+  ],
+  "run": { "label": "python smoke.py", "argv": ["python", "smoke.py"] },
+  "test": { "label": "pytest", "argv": ["python", "-m", "pytest"], "target_glob": "tests/test_*.py" },
+  "protected_paths": ["tests", "pytest.ini"]
+}
