@@ -130,8 +130,10 @@ Vercel URL). Migrations run automatically on API start (`alembic upgrade head`).
 `NEXT_PUBLIC_API_BASE_URL=https://<api>.onrender.com`.
 
 Free-tier behaviour: services sleep after 15 minutes idle and take about a minute to wake. The landing page polls
-`/ready` and shows "Waking up sandbox servers…" until both the API and the runner respond. Step-by-step notes and
-a log of the production issues found and fixed are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+`/ready` and shows "Waking up sandbox servers…" until both the API and the runner respond. An uptime monitor on
+the API's `/health` (it answers `GET` and `HEAD`) keeps the API awake; mind Render's shared 750 free instance hours
+a month. Step-by-step notes, the keep-alive budget and a log of the production issues found and fixed are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Repository layout
 
@@ -153,6 +155,7 @@ docker-compose.yml   Local stack with hardened runner      render.yaml   Render 
 - Runs are synchronous and time-bounded (ADR-009). Scaling out would add a queue and polling.
 - Rate limiting is in-memory (one API instance).
 - File contents travel base64-encoded (browser → API, API → runner), because Render's non-configurable edge firewall blocks request bodies containing source code ([ADR-012](docs/DECISIONS.md)).
+- Free-tier hosting: Render's free Postgres expires 30 days after creation (around 5 Jan 2027) and has no backups; the free web services sleep when idle and share 750 instance hours a month.
 
 ## Documentation
 

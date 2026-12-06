@@ -79,3 +79,25 @@ Important: confirm that the selected hosting provider supports the required isol
 - No candidate code executed in FastAPI workers.
 - No public route to the runner.
 - No candidate-controlled HTML rendering in output panels.
+
+## 7. As built (6 Dec 2026)
+
+Sections 1–6 are the plan. This is what was built and deployed, and where it differs.
+
+```text
+Browser ── HTTPS, X-Session-Id ──► FastAPI API ── HMAC-signed HTTPS ──► Runner ──► per-job jail (slot UID,
+  (Next.js app served by Vercel)     │  never runs code                   (separate image,  seccomp, rlimits,
+                                     ▼                                     manifests only)   wall-clock kill)
+                                PostgreSQL: sessions · workspaces · runs · submissions
+```
+
+| Topic | As built |
+|---|---|
+| Hosting | Web on Vercel. API, runner and Postgres on Render's free tier (ADR-007). Locally, `docker compose` with the runner and database on internal networks. |
+| Runner reachability | Compose: internal network, no published port, no internet. Render: free services cannot be private, so the runner has a public URL and every route except `/health` requires an HMAC-SHA256 signature (timestamp, method, path, body hash; 60 s window). This replaces constraint 6 "no public route to the runner" on Render only. |
+| Isolation primitives | Render runs unprivileged Docker (no gVisor, no extra capabilities beyond `SETUID`/`SETGID`/`CHOWN`, network not configurable). Isolation therefore uses per-slot UIDs, seccomp-BPF (only `AF_UNIX` sockets, no namespaces/ptrace/mount), rlimits, a wall-clock kill of every process of the slot UID, and cleanup as the slot user. Details: [EXECUTION_SECURITY.md §6](EXECUTION_SECURITY.md) and the README. |
+| Save | Whole snapshot with `expected_revision`; a stale revision returns `409 workspace_revision_conflict`. File contents are sent as `content_b64` because Render's edge firewall rejects bodies containing source code (ADR-012). |
+| Run / test | Synchronous and time-bounded (ADR-009). The run must match the saved revision. The run record is created before dispatch, so a result is still retrievable with `GET /runs/{id}` or the run history after a browser disconnect. |
+| Submit | Immutable snapshot, then graded immediately: canonical `tests/` and `pytest.ini` are restored, candidate pytest config files are removed, hidden tests are added. Candidates see public results only; hidden results are evaluator-only (`X-Admin-Token`). |
+| Terminal | Maps a fixed set of commands (`run`, `pytest [file]`, `ls`, `cat`, `submit`) to API calls; it is not a shell (ADR-011). |
+| Data | Postgres holds all state; the browser keeps only the session ID, unsaved drafts and UI layout in `localStorage`; the runner keeps nothing between jobs. |
