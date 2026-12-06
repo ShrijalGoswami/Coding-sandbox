@@ -111,7 +111,7 @@ Do not enable public candidate execution until all of these are verified on the 
 
 If the hosting provider cannot meet these controls, deploy the UI/API demo with execution disabled or use a dedicated secure execution provider. Do not weaken isolation merely to make the demo appear functional.
 
-## 6. Implementation status (as built, 6 Dec 2026)
+## 7. Implementation status (as built, 6 Dec 2026)
 
 | Control | Implementation | Verified by (`services/runner/tests/`) |
 |---|---|---|
