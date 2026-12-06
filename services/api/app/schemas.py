@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class StrictModel(BaseModel):
@@ -75,9 +77,30 @@ class WorkspaceOut(BaseModel):
     saved_at: datetime
 
 
+class FileEntryIn(StrictModel):
+    """Inbound file. The web app sends `content_b64` (base64 of UTF-8): Render's edge firewall rejects
+    request bodies that contain raw source code, and customers cannot configure it (ADR-012)."""
+
+    path: str = Field(min_length=1, max_length=200)
+    content: str | None = None
+    content_b64: str | None = None
+
+    @model_validator(mode="after")
+    def _decode(self) -> FileEntryIn:
+        if (self.content is None) == (self.content_b64 is None):
+            raise ValueError("provide exactly one of content or content_b64")
+        if self.content_b64 is not None:
+            try:
+                self.content = base64.b64decode(self.content_b64, validate=True).decode("utf-8")
+            except (binascii.Error, UnicodeDecodeError) as exc:
+                raise ValueError("content_b64 must be base64-encoded UTF-8") from exc
+            self.content_b64 = None
+        return self
+
+
 class WorkspaceSave(StrictModel):
     expected_revision: int = Field(ge=1)
-    files: list[FileEntry]
+    files: list[FileEntryIn]
     folders: list[str] = Field(default_factory=list)
 
 

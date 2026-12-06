@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import sys
 import time
 from pathlib import Path
@@ -40,7 +41,9 @@ class Smoke:
 
     def save(self, task: str, revision: int, files: dict[str, str]) -> httpx.Response:
         return self.c.put(f"/api/v1/tasks/{task}/workspace", headers=self.h, json={
-            "expected_revision": revision, "files": [{"path": p, "content": c} for p, c in files.items()], "folders": []})
+            "expected_revision": revision, "folders": [],
+            # base64 like the web app (ADR-012): the hosting edge firewall blocks raw source in bodies
+            "files": [{"path": p, "content_b64": base64.b64encode(c.encode()).decode()} for p, c in files.items()]})
 
     def run(self) -> int:
         t0 = time.monotonic()

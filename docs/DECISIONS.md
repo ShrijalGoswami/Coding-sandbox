@@ -103,3 +103,13 @@
 **Decision:** The terminal (xterm.js) accepts a few familiar commands (`help`, `clear`, `ls`, `cat`, `run`, `python main.py`, `test`, `pytest [file]`, `submit`). The browser maps them to an allowed run mode (plus an optional test-file target validated server-side) and never sends command text to the server.
 
 **Consequences:** Feels like a terminal, keeps the "no arbitrary shell" rule.
+
+## ADR-012: Base64 transport encoding for file contents
+
+**Status:** Accepted (6 Dec 2026, owner decision)
+
+**Context:** Render routes all traffic through a Cloudflare WAF that customers cannot configure. On the live deployment it returned 403 for workspace saves (e.g. a task brief) and for every API-to-runner job, because the request bodies contain source code. Locally everything worked.
+
+**Decision:** The web app sends file contents as `content_b64` (base64 of UTF-8), and the API base64-wraps the signed job body it sends to the runner (`{"b64": ...}`). The API and runner still accept plain JSON (`content`) for tests and local tools.
+
+**Consequences:** About 33% larger payloads, well inside the size limits. Render's WAF no longer inspects code inside these requests. That WAF protects generic web apps from injection payloads; this product transports untrusted code by design and handles it with its own controls (path/size validation, signed jobs, the per-job sandbox). The owner can ask Render support to tune the WAF instead (blocked Ray ID `a65a0f22cb9b7a80-BOM`) and drop the wrapping later.

@@ -74,5 +74,15 @@ def test_http_health_and_auth() -> None:
         assert ok.status_code == 200, ok.text
         assert ok.json()["stdout"].strip() == "42"
 
+        import base64
+
+        wrapped = json.dumps({"b64": base64.b64encode(body).decode()}).encode()
+        ok = client.post("/v1/jobs", content=wrapped, headers=_signed(wrapped))
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["stdout"].strip() == "42"
+
+        garbage = json.dumps({"b64": "%%%not-base64%%%"}).encode()
+        assert client.post("/v1/jobs", content=garbage, headers=_signed(garbage)).status_code == 422
+
         bad_mode = json.dumps({"run_id": "r2", "task_id": "probe", "mode": "shell", "files": []}).encode()
         assert client.post("/v1/jobs", content=bad_mode, headers=_signed(bad_mode)).status_code == 422

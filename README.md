@@ -151,6 +151,7 @@ docker-compose.yml   Local stack with hardened runner      render.yaml   Render 
 - The terminal maps a fixed set of commands rather than providing an interactive shell, and programs get no stdin (ADR-011).
 - Runs are synchronous and time-bounded (ADR-009). Scaling out would add a queue and polling.
 - Rate limiting is in-memory (one API instance).
+- File contents travel base64-encoded (browser → API, API → runner), because Render's non-configurable edge firewall blocks request bodies containing source code ([ADR-012](docs/DECISIONS.md)).
 
 ## Documentation
 

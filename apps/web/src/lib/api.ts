@@ -1,6 +1,7 @@
 import type {
   ReadyStatus, RunMode, RunResult, SessionInfo, SubmissionResult, TaskDetail, TaskSummary, WorkspaceData,
 } from "./types";
+import { encodeBase64Utf8 } from "./encoding";
 import { getSessionId } from "./session";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -80,7 +81,8 @@ export const api = {
       method: "PUT",
       body: {
         expected_revision: expectedRevision,
-        files: Object.entries(files).map(([path, content]) => ({ path, content })),
+        // Base64 so the hosting edge firewall never sees raw source code (ADR-012).
+        files: Object.entries(files).map(([path, content]) => ({ path, content_b64: encodeBase64Utf8(content) })),
         folders,
       },
     }),

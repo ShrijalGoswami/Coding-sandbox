@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import json
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -94,9 +97,14 @@ async def create_job(request: Request) -> JSONResponse:
         return _error(503, "sandbox_unavailable", "sandbox self-test failed on this host")
 
     try:
-        job = JobRequest.model_validate_json(body)
-    except ValidationError as exc:
+        # The API base64-wraps the job (ADR-012); plain JSON is still accepted for local tools.
+        envelope = json.loads(body)
+        raw = base64.b64decode(envelope["b64"], validate=True) if isinstance(envelope, dict) and "b64" in envelope else body
+        job = JobRequest.model_validate_json(raw)
+    except ValidationError as exc:  # before ValueError: pydantic's ValidationError subclasses it
         return _error(422, "invalid_job", exc.errors()[0].get("msg", "invalid job"))
+    except (ValueError, binascii.Error):
+        return _error(422, "invalid_job", "job body must be JSON, optionally base64-wrapped")
 
     started = time.monotonic()
     try:

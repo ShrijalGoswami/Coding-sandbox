@@ -118,7 +118,7 @@ def save_workspace(body: WorkspaceSave, task: TaskDefinition = Depends(get_task)
     for f in body.files:
         if f.path in files:
             raise ApiError(422, "duplicate_path", f"Duplicate path: {f.path}")
-        files[f.path] = f.content
+        files[f.path] = f.content or ""
     ws = workspace_service.save(db, settings, sess.id, task, body.expected_revision, files, body.folders)
     return WorkspaceSaved(revision=ws.revision, saved_at=ws.saved_at)
 

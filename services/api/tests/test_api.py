@@ -217,3 +217,53 @@ def test_grading_files_drop_candidate_config_and_fake_hidden_tests():
     assert files["tests/test_calc.py"] == task.starter_files["tests/test_calc.py"]
     assert files["pytest.ini"] == task.starter_files["pytest.ini"]
     assert set(task.hidden_tests) <= set(files)
+
+
+# ---------------------------------------------------------------- transport encoding (ADR-012)
+def test_workspace_save_accepts_base64_content(client, session):
+    import base64
+
+    w = ws(client, session)
+    files = [{"path": p, "content_b64": base64.b64encode(c.encode()).decode()} for p, c in files_of(w).items()]
+    files.append({"path": "notes.md", "content_b64": base64.b64encode("SELECT 1; -- ✓".encode()).decode()})
+    r = client.put(f"/api/v1/tasks/{TASK}/workspace", headers=session,
+                   json={"expected_revision": 1, "files": files, "folders": []})
+    assert r.status_code == 200, r.text
+    assert files_of(ws(client, session))["notes.md"] == "SELECT 1; -- ✓"
+
+
+def test_workspace_save_rejects_bad_base64_or_both_fields(client, session):
+    ws(client, session)
+    for entry in [{"path": "a.py", "content_b64": "not base64!!"},
+                  {"path": "a.py", "content": "x", "content_b64": "eA=="},
+                  {"path": "a.py"}]:
+        r = client.put(f"/api/v1/tasks/{TASK}/workspace", headers=session,
+                       json={"expected_revision": 1, "files": [entry], "folders": []})
+        assert r.status_code == 422, entry
+
+
+def test_runner_job_body_is_base64_wrapped(monkeypatch):
+    import base64
+    import json as jsonlib
+
+    from app.config import Settings
+    from app.services import runner_client
+
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"status": "completed", "exit_code": 0, "stdout": "", "stderr": ""}
+
+    def fake_post(url, content, headers, timeout):
+        captured["body"] = content
+        return FakeResponse()
+
+    monkeypatch.setattr(runner_client.httpx, "post", fake_post)
+    client = runner_client.RunnerClient(Settings(runner_shared_secret="x" * 40))
+    client.execute("r1", "demo", "run", None, {"main.py": "import os; os.system('ls')"})
+    envelope = jsonlib.loads(captured["body"])
+    assert set(envelope) == {"b64"} and b"os.system" not in captured["body"]
+    assert jsonlib.loads(base64.b64decode(envelope["b64"]))["files"][0]["content"] == "import os; os.system('ls')"
