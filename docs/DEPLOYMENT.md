@@ -24,7 +24,24 @@ Locally (`docker compose`) the runner has no published port and sits on an inter
 ### As deployed (6 Dec 2026)
 
 - **Vercel** project `coding-sandbox` is connected to the GitHub repo: every push to `main` deploys production. Project settings must be **Root Directory `apps/web`** and **Framework `Next.js`**. With the defaults (repo root, no framework) a push produced an empty deployment that 404'd every route; fixed by setting both, and rolled back with `vercel promote <last good deployment>`.
-- **Render** Blueprint `coding-sandbox` deploys from the public repo URL (no GitHub app connected), so redeploy with **Manual Deploy → Deploy latest commit** on `sde-sandbox-runner` first, then `sde-sandbox-api`.
+- **Render** is connected to the GitHub repo: services auto-deploy on commit to `main` and the Blueprint auto-syncs `render.yaml`. `buildFilter` limits rebuilds to each image's inputs (`services/runner/**` or `services/api/**`, plus `tasks/**`), so docs-only pushes do not redeploy. When one push changes both services they deploy at the same time, so wire-format changes must stay backward compatible for a few minutes (ADR-012 kept plain JSON working for this reason). **Manual Deploy → Deploy latest commit** still works: runner first, then API.
+
+### Production log (6 Dec 2026)
+
+Found while deploying and from the Render/Vercel logs. All fixed unless marked otherwise.
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | First runner deploy failed | Render builds the **last** Dockerfile stage, which was `test` | `runtime` is now the last stage |
+| 2 | Runner cleanup `EPERM` | Render containers lack `CAP_KILL`/`DAC_OVERRIDE`/`FOWNER` | Cleanup runs as the slot user (`runner/reaper.py`) |
+| 3 | Saves 403, runs 503 (`runner_error`), 14:21–14:32 IST | Render's Cloudflare WAF blocks request bodies containing source code | Base64 transport (ADR-012); no errors since |
+| 4 | One save 422 at 14:36 IST | New web bundle reached the old API instance during rollout | Transient; API accepts both formats now |
+| 5 | Every Vercel route 404 | Git-triggered deploy used repo root and no framework | Root `apps/web` + Next.js preset; promoted last good deploy |
+| 6 | Blueprint shows "Failed sync" | Stale status from #1 | Clears on the next sync |
+| 7 | `GET /` on the API returned 404 | No root route (Render's port probe and visitors hit it) | `/` returns links to `/docs`, `/health`, `/ready` |
+| 8 | API logs were mostly `/health` lines | Render probes every 5 s | Successful `/health` probes are no longer logged |
+| 9 | Deployment test sessions in the database | `e2e_smoke.py` and manual probes against production | Migration `0002` deletes them (exact names, created before 7 Dec) |
+| 10 | `/ready` reports `runner: false` for ~20–50 s after idle | Free instances spin down after 15 min | Expected; the landing page shows "waking up" and polls (not fixed: free-tier limit) |
 
 ## 1. Deployment topology
 

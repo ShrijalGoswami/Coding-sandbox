@@ -62,9 +62,15 @@ def create_app() -> FastAPI:
         started = time.monotonic()
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
-        log.info("%s %s -> %s %dms rid=%s", request.method, request.url.path, response.status_code,
-                 int((time.monotonic() - started) * 1000), request_id)
+        # The platform probes /health every few seconds; logging successful probes would bury real traffic.
+        if request.url.path != "/health" or response.status_code != 200:
+            log.info("%s %s -> %s %dms rid=%s", request.method, request.url.path, response.status_code,
+                     int((time.monotonic() - started) * 1000), request_id)
         return response
+
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def root() -> dict:
+        return {"service": "SDE Sandbox API", "docs": "/docs", "health": "/health", "ready": "/ready"}
 
     @app.get("/health", tags=["health"])
     def health() -> dict:

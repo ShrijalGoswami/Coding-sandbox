@@ -28,6 +28,11 @@ def test_health(client):
     assert client.get("/ready").json()["database"] is True
 
 
+def test_root_points_to_docs_instead_of_404(client):
+    assert client.get("/").json()["docs"] == "/docs"
+    assert client.head("/").status_code == 200
+
+
 def test_task_list_and_detail_hide_private_material(client, session):
     items = client.get("/api/v1/tasks", headers=session).json()["items"]
     assert [t["id"] for t in items] == [TASK]

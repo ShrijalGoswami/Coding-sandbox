@@ -112,7 +112,7 @@ cd apps/web && npm ci && npm run dev                                            
 | Suite | Command | Result |
 |---|---|---|
 | Runner hostile-code suite (hardened container) | `docker compose --profile test run --rm runner-tests` | 32 passed |
-| API unit/integration (fake runner, SQLite) | `.venv/Scripts/python -m pytest services/api/tests` | 22 passed |
+| API unit/integration (fake runner, SQLite) + migrations | `.venv/Scripts/python -m pytest services/api/tests` | 27 passed |
 | Task packages (starter fails, solution passes) | `.venv/Scripts/python scripts/validate_tasks.py` | 21/21 checks |
 | End-to-end against a running stack | `.venv/Scripts/python scripts/e2e_smoke.py --api http://localhost:8000 --admin-token …` | all passed locally and against production (Render) |
 | Web unit tests, lint, types, build | `cd apps/web && npm test && npm run lint && npm run typecheck && npm run build` | passing |
@@ -123,14 +123,15 @@ cd apps/web && npm ci && npm run dev                                            
 **Render** (Blueprint in [`render.yaml`](render.yaml)) creates `sde-sandbox-runner` and `sde-sandbox-api` (Docker,
 free) and `sde-sandbox-db` (Postgres, free). The shared secret is generated once and copied to the API. After the
 first deploy, set two values on the API service: `RUNNER_URL` (the runner's public URL) and `CORS_ORIGINS` (the
-Vercel URL). Migrations run automatically on API start (`alembic upgrade head`).
+Vercel URL). Migrations run automatically on API start (`alembic upgrade head`). Both services auto-deploy
+on push to `main`; `buildFilter` skips rebuilds for changes outside each image's inputs.
 
 **Vercel** imports the repo with root directory `apps/web` and sets
 `NEXT_PUBLIC_API_BASE_URL=https://<api>.onrender.com`.
 
 Free-tier behaviour: services sleep after 15 minutes idle and take about a minute to wake. The landing page polls
-`/ready` and shows "Waking up sandbox servers…" until both the API and the runner respond. Step-by-step notes are
-in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+`/ready` and shows "Waking up sandbox servers…" until both the API and the runner respond. Step-by-step notes and
+a log of the production issues found and fixed are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Repository layout
 
